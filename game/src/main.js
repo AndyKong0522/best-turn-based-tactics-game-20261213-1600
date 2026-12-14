@@ -66,14 +66,23 @@ const app = {
   },
 };
 
-function spawnPopup(x, y, text, color = '#fef08a') {
+function spawnPopup(x, y, text, color = '#fef08a', delay = 0) {
   const { sx, sy } = tileToScreen(x, y);
+  const px = sx + LAYOUT.tileW / 2;
+  let py = sy + 14;
+  for (const existing of app.fx.popups) {
+    if (Math.abs(existing.x - px) < 96 && Math.abs((existing.delay || 0) - delay) < 0.25 && Math.abs(existing.y - py) < 24) {
+      py -= 24;
+    }
+  }
+  py = Math.max(LAYOUT.boardY + 18, py);
   app.fx.popups.push({
-    x: sx + LAYOUT.tileW / 2,
-    y: sy + 14,
+    x: px,
+    y: py,
     text,
     color,
     life: 1.35,
+    delay,
   });
 }
 
@@ -98,6 +107,7 @@ function spawnParticles(x, y, color, count = 12) {
 }
 
 function playEventEffects(events) {
+  let popupIndex = 0;
   for (const ev of events) {
     if (ev.type === 'hit' || ev.type === 'counter_hit') {
       const atk = getUnitById(app.state, ev.attackerId);
@@ -116,7 +126,8 @@ function playEventEffects(events) {
       if (def) {
         def.hitFlash = 1;
         spawnParticles(def.x, def.y, ev.isCrit ? '#fde047' : '#fb7185', ev.isCrit ? 18 : 11);
-        spawnPopup(def.x, def.y, ev.label, ev.isCrit ? '#fde047' : '#fda4af');
+        spawnPopup(def.x, def.y, ev.label, ev.isCrit ? '#fde047' : '#fda4af', popupIndex * 0.18);
+        popupIndex += 1;
       }
       app.fx.shake = Math.max(app.fx.shake, ev.isCrit ? 7 : 4);
     } else if (ev.type === 'defeat') {
@@ -124,20 +135,25 @@ function playEventEffects(events) {
     } else if (ev.type === 'miss' || ev.type === 'counter_miss') {
       const def = getUnitById(app.state, ev.defenderId);
       app.audio.miss();
-      if (def) spawnPopup(def.x, def.y, ev.label, '#cbd5e1');
+      if (def) {
+        spawnPopup(def.x, def.y, ev.label, '#cbd5e1', popupIndex * 0.18);
+        popupIndex += 1;
+      }
     } else if (ev.type === 'heal') {
       const target = getUnitById(app.state, ev.targetId);
       app.audio.heal();
       if (target) {
         spawnParticles(target.x, target.y, '#34d399', 14);
-        spawnPopup(target.x, target.y, ev.label, '#6ee7b7');
+        spawnPopup(target.x, target.y, ev.label, '#6ee7b7', popupIndex * 0.18);
+        popupIndex += 1;
       }
     } else if (ev.type === 'buff') {
       const unit = getUnitById(app.state, ev.unitId);
       app.audio.shield();
       if (unit) {
         spawnParticles(unit.x, unit.y, '#60a5fa', 14);
-        spawnPopup(unit.x, unit.y, ev.label, '#93c5fd');
+        spawnPopup(unit.x, unit.y, ev.label, '#93c5fd', popupIndex * 0.18);
+        popupIndex += 1;
       }
     } else if (ev.type === 'aoe_fx') {
       app.audio.fire();
@@ -151,14 +167,18 @@ function playEventEffects(events) {
     } else if (ev.type === 'telegraph') {
       app.audio.telegraph();
       const caster = getUnitById(app.state, ev.casterId);
-      if (caster) spawnPopup(caster.x, caster.y, ev.label, '#fb923c');
+      if (caster) {
+        spawnPopup(caster.x, caster.y, ev.label, '#fb923c', popupIndex * 0.18);
+        popupIndex += 1;
+      }
     } else if (ev.type === 'hazard') {
       const u = getUnitById(app.state, ev.unitId);
       app.audio.fire();
       if (u) {
         u.hitFlash = 0.85;
         spawnParticles(u.x, u.y, '#f97316', 12);
-        spawnPopup(u.x, u.y, ev.label, '#fdba74');
+        spawnPopup(u.x, u.y, ev.label, '#fdba74', popupIndex * 0.18);
+        popupIndex += 1;
       }
       app.fx.shake = Math.max(app.fx.shake, 4);
     }
@@ -752,6 +772,10 @@ function update(dt) {
   // Update VFX
   for (let i = app.fx.popups.length - 1; i >= 0; i--) {
     const p = app.fx.popups[i];
+    if (p.delay > 0) {
+      p.delay = Math.max(0, p.delay - dt);
+      continue;
+    }
     p.y -= dt * 22;
     p.life -= dt;
     if (p.life <= 0) app.fx.popups.splice(i, 1);

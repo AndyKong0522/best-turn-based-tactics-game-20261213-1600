@@ -1044,23 +1044,94 @@ function renderBoard(ctx, state, ui, fx, time) {
     ctx.restore();
   }
 
-  // 8. Floating Combat Popups (damage, miss reason, heal)
-  for (const pop of fx.popups) {
+  // 8. Floating Combat Popups (damage, miss reason, heal) — stacked cleanly without overlap
+  const visiblePopups = fx.popups.filter((pop) => (pop.delay || 0) <= 0);
+  if (visiblePopups.length > 0) {
     ctx.save();
-    const alpha = Math.min(1, pop.life / 0.35);
-    ctx.globalAlpha = Math.max(0, alpha);
     ctx.font = 'bold 13px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    const textW = ctx.measureText(pop.text).width;
-    roundRect(ctx, pop.x - textW / 2 - 6, pop.y - 14, textW + 12, 19, 4);
-    ctx.fillStyle = 'rgba(15, 11, 14, 0.88)';
-    ctx.fill();
-    ctx.strokeStyle = pop.color;
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.fillStyle = pop.color;
-    ctx.fillText(pop.text, pop.x, pop.y);
-    ctx.textAlign = 'left';
+    const padX = 6;
+    const pillH = 20;
+    const gapX = 6;
+    const gapY = 4;
+    const minBoardX = LAYOUT.boardX + 4;
+    const maxBoardX = LAYOUT.boardX + bw - 4;
+    const minBoardY = LAYOUT.boardY + 18;
+    const maxBoardY = LAYOUT.boardY + bh - 8;
+
+    const layoutItems = visiblePopups
+      .map((pop, idx) => {
+        const textW = ctx.measureText(pop.text).width;
+        const pillW = textW + padX * 2;
+        const halfW = pillW / 2;
+        const drawX = Math.max(minBoardX + halfW, Math.min(maxBoardX - halfW, pop.x));
+        const drawY = Math.max(minBoardY, Math.min(maxBoardY, pop.y));
+        return { pop, idx, pillW, halfW, drawX, drawY };
+      })
+      .sort((a, b) => (b.pop.life - a.pop.life) || (b.drawY - a.drawY) || (b.idx - a.idx));
+
+    const placed = [];
+    for (const item of layoutItems) {
+      const overlaps = (y) => {
+        const top = y - 14;
+        const bottom = top + pillH;
+        const left = item.drawX - item.halfW;
+        const right = item.drawX + item.halfW;
+        for (const box of placed) {
+          if (left < box.right + gapX && right > box.left - gapX && top < box.bottom + gapY && bottom > box.top - gapY) {
+            return box;
+          }
+        }
+        return null;
+      };
+
+      let y = item.drawY;
+      let hit = overlaps(y);
+      let guard = 0;
+      while (hit && guard < 12) {
+        y = hit.top - gapY - pillH + 14;
+        hit = overlaps(y);
+        guard += 1;
+      }
+
+      if (y < minBoardY) {
+        y = item.drawY;
+        hit = overlaps(y);
+        guard = 0;
+        while (hit && guard < 12) {
+          y = hit.bottom + gapY + 14;
+          hit = overlaps(y);
+          guard += 1;
+        }
+        y = Math.min(maxBoardY, Math.max(minBoardY, y));
+      }
+
+      item.drawY = y;
+      placed.push({
+        left: item.drawX - item.halfW,
+        right: item.drawX + item.halfW,
+        top: y - 14,
+        bottom: y - 14 + pillH,
+      });
+    }
+
+    for (let i = layoutItems.length - 1; i >= 0; i--) {
+      const { pop, pillW, drawX, drawY } = layoutItems[i];
+      ctx.save();
+      const alpha = Math.min(1, pop.life / 0.35);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = 'bold 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      roundRect(ctx, drawX - pillW / 2, drawY - 14, pillW, pillH, 4);
+      ctx.fillStyle = 'rgba(15, 11, 14, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = pop.color;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, drawX, drawY);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
     ctx.restore();
   }
 

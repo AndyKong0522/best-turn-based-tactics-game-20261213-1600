@@ -338,10 +338,11 @@ function evaluateStrike(state, attacker, defender, options = {}) {
   }
 
   if (defender.shieldTurns > 0) {
+    const shieldReductionPct = Math.round((1 - COMBAT_RULES.shieldWallDamageMult) * 100);
     hit -= COMBAT_RULES.shieldWallEvadeBonus;
     modifiers.push({
       label: 'Shield Wall',
-      value: `-${COMBAT_RULES.shieldWallEvadeBonus}% hit, -40% DMG`,
+      value: `-${COMBAT_RULES.shieldWallEvadeBonus}% hit, -${shieldReductionPct}% DMG`,
       kind: 'neg',
       missReason: 'Shield Wall',
       evadeWeight: COMBAT_RULES.shieldWallEvadeBonus,
@@ -581,7 +582,11 @@ export function resolveAbility(state, caster, targetX, targetY, rng = Math.rando
       unitId: caster.id,
       label: heal > 0 ? `SHIELD WALL (+${heal} HP)` : 'SHIELD WALL',
     });
-    pushCombatLog(state, `${caster.name} raised Shield Wall (-42% DMG, +16% evade).`);
+    const shieldReductionPct = Math.round((1 - COMBAT_RULES.shieldWallDamageMult) * 100);
+    pushCombatLog(
+      state,
+      `${caster.name} raised Shield Wall (-${shieldReductionPct}% DMG, +${COMBAT_RULES.shieldWallEvadeBonus}% evade).`
+    );
     return events;
   }
 
