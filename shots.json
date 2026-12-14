@@ -1,5 +1,6 @@
 [
-  { "name": "1-start.jpg", "query": "?shot=start&seed=1" },
-  { "name": "2-play.jpg", "query": "?shot=play&seed=1" },
-  { "name": "3-end.jpg", "query": "?shot=end&seed=1" }
+  { "name": "1-battle.png", "note": "Mid-battle overview: grid, move/range overlay, initiative queue, unit panel, objective" },
+  { "name": "2-preview.png", "note": "Combat preview with hit chance, flanking, counterattack, and terrain modifiers" },
+  { "name": "3-map2.png", "note": "Map 2 Caldera Ruins with ember vents, hills, ruins, and ranged engagements" },
+  { "name": "4-victory.png", "note": "Map-clear / campaign victory screen with battle statistics and rating" }
 ]

@@ -1,61 +1,189 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Emberfall Tactics — Core layout dimensions, color palette, terrain rules, and combat constants.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const CANVAS_W = 960;
+export const CANVAS_H = 540;
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
+export const GRID_COLS = 10;
+export const GRID_ROWS = 8;
 
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+export const LAYOUT = {
+  topBarH: 56,
+  bottomBarH: 28,
+  boardX: 16,
+  boardY: 66,
+  tileW: 66,
+  tileH: 55,
+  panelX: 688,
+  panelY: 66,
+  panelW: 256,
+  panelH: 440,
 };
-
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
-};
-
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
 
 export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
+  bgDeep: '#120e12',
+  bgPanel: '#1b151a',
+  bgPanelAlt: '#241c22',
+  borderMuted: '#3b2e34',
+  borderGlow: '#f59e0b',
+  textMain: '#f5ede4',
+  textSoft: '#b8a89c',
+  textDim: '#7f7068',
+  heroPrimary: '#38bdf8',
+  heroAccent: '#fbbf24',
+  enemyPrimary: '#f43f5e',
+  enemyAccent: '#fb923c',
+  emberBright: '#ff6b2b',
+  emberCore: '#fde047',
+  healGreen: '#34d399',
+  shieldBlue: '#60a5fa',
+  moveFill: 'rgba(56, 189, 248, 0.25)',
+  moveStroke: 'rgba(125, 211, 252, 0.85)',
+  attackFill: 'rgba(244, 63, 94, 0.26)',
+  attackStroke: 'rgba(251, 113, 133, 0.90)',
+  abilityFill: 'rgba(251, 146, 60, 0.28)',
+  abilityStroke: 'rgba(253, 186, 116, 0.92)',
+  healFill: 'rgba(52, 211, 153, 0.26)',
+  healStroke: 'rgba(110, 231, 183, 0.92)',
+  telegraphFill: 'rgba(239, 68, 68, 0.30)',
+  telegraphStroke: '#f97316',
 };
 
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+export const TERRAIN_TYPES = {
+  plains: {
+    id: 'plains',
+    name: 'Ash Plains',
+    short: 'Plains',
+    passable: true,
+    moveCost: 1,
+    defBonus: 0,
+    evadeBonus: 0,
+    accBonus: 0,
+    rangeBonus: 0,
+    blocksArcherBonus: false,
+    endTurnDamage: 0,
+    baseColor: '#2d2825',
+    accentColor: '#3a332e',
+    badge: '',
+    summary: 'Open ground. No modifiers.',
+  },
+  forest: {
+    id: 'forest',
+    name: 'Cinder Woods',
+    short: 'Forest',
+    passable: true,
+    moveCost: 2,
+    defBonus: 2,
+    evadeBonus: 18,
+    accBonus: 0,
+    rangeBonus: 0,
+    blocksArcherBonus: true,
+    endTurnDamage: 0,
+    baseColor: '#1f3329',
+    accentColor: '#2b4a3a',
+    badge: 'COV',
+    summary: '+2 DEF, +18% evade, blocks archer range bonus.',
+  },
+  hill: {
+    id: 'hill',
+    name: 'Basalt Hill',
+    short: 'Hill',
+    passable: true,
+    moveCost: 2,
+    defBonus: 1,
+    evadeBonus: 5,
+    accBonus: 12,
+    rangeBonus: 1,
+    blocksArcherBonus: false,
+    endTurnDamage: 0,
+    baseColor: '#483b31',
+    accentColor: '#614f40',
+    badge: '+RNG',
+    summary: '+1 ranged range, +12% accuracy, +1 DEF.',
+  },
+  ruins: {
+    id: 'ruins',
+    name: 'Shattered Ruins',
+    short: 'Ruins',
+    passable: true,
+    moveCost: 2,
+    defBonus: 3,
+    evadeBonus: 25,
+    accBonus: 0,
+    rangeBonus: 0,
+    blocksArcherBonus: true,
+    endTurnDamage: 0,
+    baseColor: '#38343d',
+    accentColor: '#524b59',
+    badge: 'HVY',
+    summary: 'Heavy cover: +3 DEF, +25% evade.',
+  },
+  water: {
+    id: 'water',
+    name: 'Obsidian River',
+    short: 'Water',
+    passable: false,
+    moveCost: 99,
+    defBonus: 0,
+    evadeBonus: 0,
+    accBonus: 0,
+    rangeBonus: 0,
+    blocksArcherBonus: false,
+    endTurnDamage: 0,
+    baseColor: '#152938',
+    accentColor: '#1e3e54',
+    badge: 'IMP',
+    summary: 'Impassable deep water. Projectiles fly over.',
+  },
+  rock: {
+    id: 'rock',
+    name: 'Basalt Crag',
+    short: 'Crag',
+    passable: false,
+    moveCost: 99,
+    defBonus: 0,
+    evadeBonus: 0,
+    accBonus: 0,
+    rangeBonus: 0,
+    blocksArcherBonus: false,
+    endTurnDamage: 0,
+    baseColor: '#221e22',
+    accentColor: '#3a333a',
+    badge: 'IMP',
+    summary: 'Impassable volcanic spire.',
+  },
+  vent: {
+    id: 'vent',
+    name: 'Ember Vent',
+    short: 'Vent',
+    passable: true,
+    moveCost: 1,
+    defBonus: 0,
+    evadeBonus: 0,
+    accBonus: 0,
+    rangeBonus: 0,
+    blocksArcherBonus: false,
+    endTurnDamage: 6,
+    baseColor: '#3b1f18',
+    accentColor: '#ea580c',
+    badge: 'BURN',
+    summary: 'Hazard: deals 6 fire DMG if you end turn here.',
+  },
+};
 
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const COMBAT_RULES = {
+  baseHit: 86,
+  minHit: 22,
+  maxHit: 99,
+  flankHitBonus: 15,
+  flankDamageMult: 1.25,
+  highGroundDamageBonus: 2,
+  counterHitPenalty: 10,
+  counterDamageMult: 0.76,
+  shieldWallDamageMult: 0.58,
+  shieldWallEvadeBonus: 16,
+  critChanceBase: 8,
+  critDamageMult: 1.45,
+  emberRainDamage: 10,
+  burnTickDamage: 4,
+  betweenMapHealRatio: 0.55,
+};

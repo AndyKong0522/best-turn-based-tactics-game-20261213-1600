@@ -1,53 +1,111 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// Emberfall Tactics — Mouse and keyboard input routing mapped to canvas coordinates.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
+import { CANVAS_H, CANVAS_W } from './config.js';
+import { screenToTile } from './render.js';
 
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
+export function attachInputHandlers(canvas, callbacks) {
+  function toCanvasCoords(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      px: ((event.clientX - rect.left) / rect.width) * CANVAS_W,
+      py: ((event.clientY - rect.top) / rect.height) * CANVAS_H,
+    };
+  }
 
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+  function findButtonAt(buttons, px, py) {
+    for (let i = buttons.length - 1; i >= 0; i--) {
+      const b = buttons[i];
+      if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+        return b;
+      }
+    }
+    return null;
+  }
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
+  function onPointerMove(event) {
+    const { px, py } = toCanvasCoords(event);
+    const ui = callbacks.getUi();
+    const btn = findButtonAt(ui.buttons, px, py);
+    ui.hoverButtonId = btn ? btn.id : null;
+
+    if (!btn && callbacks.isBattleActive()) {
+      const tile = screenToTile(px, py);
+      callbacks.onTileHover(tile);
+    } else if (btn) {
+      callbacks.onTileHover(null);
+    }
+  }
+
+  function onPointerDown(event) {
+    callbacks.onUserInteract();
+    if (event.button === 2) {
+      callbacks.onCancel();
+      return;
+    }
+    if (event.button !== 0) return;
+
+    const { px, py } = toCanvasCoords(event);
+    const ui = callbacks.getUi();
+
+    const btn = findButtonAt(ui.buttons, px, py);
+    if (btn) {
+      callbacks.onButtonClick(btn.id);
+      return;
+    }
+
+    if (callbacks.isBattleActive()) {
+      for (const slot of ui.initiativeHitboxes) {
+        if (px >= slot.x && px <= slot.x + slot.w && py >= slot.y && py <= slot.y + slot.h) {
+          callbacks.onInitiativeClick(slot.unitId);
+          return;
+        }
+      }
+      const tile = screenToTile(px, py);
+      if (tile) {
+        callbacks.onTileClick(tile.x, tile.y);
+      }
+    }
+  }
+
+  function onContextMenu(event) {
     event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+  }
 
-  return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
-    },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
+  function onKeyDown(event) {
+    callbacks.onUserInteract();
+    const key = event.key;
+    if (key === 'Tab') {
+      event.preventDefault();
+      callbacks.onKey('Tab');
+      return;
+    }
+    if (key === 'Enter' || key === ' ') {
+      event.preventDefault();
+      callbacks.onKey('Enter');
+      return;
+    }
+    if (key === 'Escape') {
+      event.preventDefault();
+      callbacks.onCancel();
+      return;
+    }
+    if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+      event.preventDefault();
+      callbacks.onArrowKey?.(key);
+      return;
+    }
+    callbacks.onKey(key.toLowerCase());
+  }
+
+  canvas.addEventListener('mousemove', onPointerMove);
+  canvas.addEventListener('mousedown', onPointerDown);
+  canvas.addEventListener('contextmenu', onContextMenu);
+  window.addEventListener('keydown', onKeyDown);
+
+  return () => {
+    canvas.removeEventListener('mousemove', onPointerMove);
+    canvas.removeEventListener('mousedown', onPointerDown);
+    canvas.removeEventListener('contextmenu', onContextMenu);
+    window.removeEventListener('keydown', onKeyDown);
   };
 }
